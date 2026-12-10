@@ -204,6 +204,10 @@
     "resource_desc.enemy_params_id": "enemy_ai_params_desc",
     "achievement_requirements": "achievement_desc",
     "building_desc.functions.function_type": "building_function_type_mapping_desc",
+    "placeable_desc.enemy_params_id": "enemy_ai_params_desc",
+    "building_desc.infrastructure_placeable_interaction_ids": "placeable_interaction_desc",
+    "placeable_placement_desc.acceptable_river_platforms": "floating_platform_desc",
+    "placeable_placement_desc.mass_place_required_knowledges": "secondary_knowledge_desc",
 
     "attached_herds_state.herds_entity_ids": "herd_state",
     "crumb_trail_state.prize_entity_ids": ["resource_state", "herd_state"],
