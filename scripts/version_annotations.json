@@ -294,5 +294,10 @@
     "tag": "2026-11-27",
     "label": "1.0.3 - Hotfixes",
     "description": "Hotfix patch notes.\n\nIn-Game News, Performance, Accessibility, and Faster Claim Clearing\nBitcraft news: https://bitcraftonline.com/news/patch-notes-in-game-news-performance-accessibility-and-faster-claim-clearing"
+  },
+  {
+    "tag": "2026-12-10",
+    "label": "1.1.0 - Midwinter",
+    "description": "Midwinter event, merchanting part 1, farming upgrades.\n\nMidwinter event, quests, and cosmetics; sprinklers, ocean platforms, mass planting for farming, as well as comet berries; merchanting delivery contract loop.\nBitcraft news: https://bitcraftonline.com/news/bitcraft-online-1-1-patch-notes-midwinter"
   }
 ]
