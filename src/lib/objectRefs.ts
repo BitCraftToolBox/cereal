@@ -122,6 +122,18 @@ export interface RefResult {
     ids: string[];
     /** When the target was determined by a conditional sibling field. */
     conditionalFilter?: { field: string; value: string };
+    /**
+     * Set for incoming refs whose source table has no primary key (e.g. views): matching rows
+     * can't be linked individually, so link to the table filtered by `field=value` instead.
+     * `ids` is then empty and `count` holds the number of matching rows.
+     */
+    tableFilter?: { field: string; value: string; count: number };
+}
+
+/** Table page URL pre-filtered to `field=value` (format parsed by the table route). */
+export function tableFilterHref(table: string, field: string, value: string): string {
+    const entry = `${encodeURIComponent(field)}=${encodeURIComponent(value)}`;
+    return `/table/${table}?filter=${encodeURIComponent(entry)}`;
 }
 
 // ── Outgoing refs ─────────────────────────────────────────────────────────────
@@ -300,9 +312,18 @@ export function createIncomingResults(
 
             if (matched.length === 0) continue;
 
-            const ids = matched.map((m) =>
-                srcMeta?.primaryKey ? String(m[srcMeta.primaryKey]) : "?"
-            );
+            if (!srcMeta?.primaryKey) {
+                out.push({
+                    field: fk.sourceField,
+                    table: fk.sourceTable,
+                    ids: [],
+                    conditionalFilter,
+                    tableFilter: {field: fk.sourceField, value: String(pkValue), count: matched.length},
+                });
+                continue;
+            }
+            const pk = srcMeta.primaryKey;
+            const ids = matched.map((m) => String(m[pk]));
             out.push({field: fk.sourceField, table: fk.sourceTable, ids, conditionalFilter});
         }
         return out;

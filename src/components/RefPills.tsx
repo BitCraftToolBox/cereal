@@ -1,7 +1,7 @@
 import {For, Show} from "solid-js";
 import {A} from "@solidjs/router";
 import {useData} from "~/lib/data";
-import type {RefResult} from "~/lib/objectRefs";
+import {type RefResult, tableFilterHref} from "~/lib/objectRefs";
 import {RefPopover} from "~/components/RefPopover";
 
 interface RefPillsProps {
@@ -29,7 +29,8 @@ export function RefPills(props: RefPillsProps) {
         <div class="flex flex-wrap gap-2">
             <For each={props.results}>
                 {(result) => {
-                    const single = result.ids.length === 1;
+                    const tf = result.tableFilter;
+                    const single = !tf && result.ids.length === 1;
                     const selfRef = isSelfRef(result);
                     const singleLabel = () => single ? getLabel(result.table, result.ids[0]) : undefined;
 
@@ -56,7 +57,7 @@ export function RefPills(props: RefPillsProps) {
                                 when={single}
                                 fallback={
                                     <span class="ml-1 px-1.5 py-0.5 rounded-full bg-surface-2 text-xs text-text-muted">
-                                        {result.ids.length}
+                                        {tf ? tf.count : result.ids.length}
                                     </span>
                                 }
                             >
@@ -76,6 +77,14 @@ export function RefPills(props: RefPillsProps) {
                                 label: lbl ? `#${id} — ${lbl}` : `#${id}`,
                             };
                         });
+
+                    if (tf) {
+                        return (
+                            <A href={tableFilterHref(result.table, tf.field, tf.value)} class={PILL_CLASS}>
+                                {pillInner()}
+                            </A>
+                        );
+                    }
 
                     return (
                         <Show
