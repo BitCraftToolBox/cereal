@@ -34,6 +34,7 @@
     "quest_stage_desc.chain_desc_id": "quest_chain_desc",
     "stage_rewards_desc.chain_desc_id": "quest_chain_desc",
     "clothing_desc.item_id": "collectible_desc",
+    "compendium_resource_biomes.biome": "biome_desc",
 
     "attached_herds_state.entity_id": ["resource_state", "building_state", "placeable_state[>=2026-10-22]"],
     "ability_state.owner_entity_id": "player_state",

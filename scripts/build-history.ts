@@ -38,7 +38,7 @@ import {
     type TableHistoryKind,
 } from "../src/lib/diff";
 import {type AlgebraicType, getColumnTypeElement, type SpacetimeDBSchema, type VersionEntry} from "../src/lib/schema";
-import {buildTypeIndexMap} from "../src/lib/schema";
+import {buildTypeIndexMap, withViewTables} from "../src/lib/schema";
 import {type DerivedSchema, deriveSchema} from "../src/lib/schemaDerive";
 import {parseJsonLossless} from "./lib/json-lossless";
 
@@ -63,7 +63,8 @@ const HISTORY_DIR = path.join(dataRoot, "history");
 
 /** Same rule the frontend (`src/lib/data.tsx`) uses to decide which tables have row snapshots. */
 function isStaticTable(name: string): boolean {
-    return /_desc(_v\d+)?$/.test(name) || name === "claim_tile_cost";
+    const extra_statics = ["claim_tile_cost", "compendium_resource_biomes"];
+    return /_desc(_v\d+)?$/.test(name) || extra_statics.includes(name);
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +95,7 @@ function loadSnapshot(tag: string): Snapshot | null {
         console.warn(`  Skipping ${tag}: no region_schema.json`);
         return null;
     }
-    const schema = JSON.parse(fs.readFileSync(schemaFile, "utf-8")) as SpacetimeDBSchema;
+    const schema = withViewTables(JSON.parse(fs.readFileSync(schemaFile, "utf-8")) as SpacetimeDBSchema);
     return {
         tag,
         schema,

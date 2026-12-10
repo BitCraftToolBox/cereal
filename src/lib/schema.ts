@@ -256,6 +256,31 @@ export interface SpacetimeDBSchema {
     types: NamedType[];
 }
 
+/**
+ * Views (`misc_exports[].View`) are computed server-side but clients consume them like tables.
+ * Append each one that returns `Array<Ref>` to `tables` (no PK/indexes) so every schema consumer
+ * sees a uniform table list. Idempotent; real tables win on a name clash.
+ */
+export function withViewTables(schema: SpacetimeDBSchema): SpacetimeDBSchema {
+    const exports = (schema as { misc_exports?: unknown }).misc_exports;
+    if (!Array.isArray(exports)) return schema;
+    const have = new Set((schema.tables ?? []).map((t) => t.name));
+    const extra: SchemaTable[] = [];
+    for (const e of exports) {
+        const v = (e as { View?: { name: string; is_public?: boolean; return_type?: { Array?: { Ref?: number } } } }).View;
+        const ref = v?.return_type?.Array?.Ref;
+        if (!v || ref === undefined || have.has(v.name)) continue;
+        have.add(v.name);
+        extra.push({
+            name: v.name,
+            product_type_ref: ref,
+            primary_key: [],
+            table_access: v.is_public === false ? {Private: []} : {Public: []},
+        });
+    }
+    return extra.length ? {...schema, tables: [...(schema.tables ?? []), ...extra]} : schema;
+}
+
 /** Build a map from typespace index → canonical type name */
 export function buildTypeIndexMap(schema: SpacetimeDBSchema): Map<number, string> {
     const m = new Map<number, string>();

@@ -12,6 +12,7 @@ import {
     type SpacetimeDBSchema,
     type TableMeta,
     type VersionEntry,
+    withViewTables,
 } from "./schema";
 import {type DerivedSchema, deriveMergedSchema, type TableOrigin} from "./schemaDerive";
 
@@ -111,7 +112,8 @@ export interface DataStore {
 }
 
 export function isStaticTable(name: string): boolean {
-    return /_desc(_v\d+)?$/.test(name) || name === "claim_tile_cost";
+    const extra_statics = ["claim_tile_cost", "compendium_resource_biomes"];
+    return /_desc(_v\d+)?$/.test(name) || extra_statics.includes(name);
 }
 
 interface VersionCaches {
@@ -263,7 +265,7 @@ export const DataProvider: ParentComponent = (props) => {
                 try {
                     const res = await fetch(`${DATA_CDN_BASE}/data/${ver}/${file}`);
                     if (!res.ok) throw new Error(res.statusText);
-                    const s = await res.json() as SpacetimeDBSchema;
+                    const s = withViewTables(await res.json() as SpacetimeDBSchema);
                     cache.set(ver, s);
                     return s;
                 } catch (e) {
