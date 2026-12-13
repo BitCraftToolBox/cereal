@@ -182,7 +182,6 @@
     "discovery_triggers": "secondary_knowledge_desc",
     "required_knowledges_to_use": "secondary_knowledge_desc",
     "required_knowledges_to_convert": "secondary_knowledge_desc",
-    "required_items_to_start": "item_desc",
     "required_items_to_interact_with_reward": "item_desc",
     "acceptable_pavements": "paving_tile_desc",
     "quest_chain_desc.stages": "quest_stage_desc",
@@ -303,7 +302,7 @@
     {
       "discriminatorType": "PlayerActionType",
       "discriminatorLeaf": "action_type",
-      "sibling_leaf": "recipe_id",
+      "siblingLeaf": "recipe_id",
       "conditions": [
         {"whenValue": "Attack", "targetTable": "combat_action_desc"},
         {"whenValue": "Extract", "targetTable": "extraction_recipe_desc"},
@@ -319,7 +318,7 @@
     {
       "discriminatorType": "PlayerActionType",
       "discriminatorLeaf": "action_type",
-      "sibling_leaf": "target_id",
+      "siblingLeaf": "target_id",
       "conditions": [
         {"whenValue": "Attack", "targetTable": "enemy_state"},
         {"whenValue": "Extract", "targetTable": "resource_state"},
