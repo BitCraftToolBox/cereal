@@ -10,15 +10,12 @@ export interface SchemaInfo {
 }
 
 /**
- * Build-time superset of the (slim) manifest `TableMeta`. Carries a couple of extra fields the
- * generator + FK detector + search-index builder need but which are NOT serialized into the
- * manifest (they're re-derived from the schema at runtime, or are build-only).
+ * Build-time superset of the (slim) manifest `TableMeta`, with fields the search-index builder
+ * needs that are not serialized into the manifest.
  */
 export interface BuildTableMeta extends TableMeta {
     /** Build-only: free-text fields fed into the search index. */
     searchFields: string[];
-    /** Schema-derived enum column paths (used by FK value-candidate detection). */
-    enumColumns: string[];
 }
 
 const SPRITE_FIELD_RE = /^(image|icon)(_asset)?_(name|address)s?$/;
@@ -102,7 +99,6 @@ export function buildTableMeta(
         isPublic: info?.isPublic ?? true,
         spriteFields: detectSpriteFields(rows),
         searchFields: detectSearchFields(rows),
-        enumColumns: info?.enumColumns ?? [],
     };
 }
 

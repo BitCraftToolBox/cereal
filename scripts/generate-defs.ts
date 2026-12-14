@@ -2,8 +2,8 @@
  * generate-defs.ts
  *
  * Standalone tool that reads <versionDir>/static/*.json and <versionDir>/region_schema.json,
- * computes table metadata and foreign-key mappings, and writes the results
- * to <versionDir>/version_<tag>.json.
+ * computes table metadata and foreign-key mappings (relgen over the kit's relation spec,
+ * `@bctb/model/relgen`), and writes the results to <versionDir>/version_<tag>.json.
  *
  * Usage:
  *   npm run gen-defs -- <versionDir>
@@ -13,10 +13,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
+import {edgeJson, type ModuleSchema, proposeFromValues, readSchema, relgen, spec} from "@bctb/model/relgen";
 import type {DefManifest, SpacetimeDBSchema, TableMeta, VersionEntry,} from "../src/lib/schema";
-import {getNestedValue} from "../src/lib/schema";
-import {printCandidateReport, writeCandidateReport} from "./lib/candidate-report";
-import {type CandidateMatch, detectForeignKeys, type FkDetectionConfig, loadStateDumpCandidates,} from "./lib/fk-detector";
+import {type Candidate, printCandidateReport, writeCandidateReport} from "./lib/candidate-report";
 import {parseJsonLossless} from "./lib/json-lossless";
 import {buildSchemaAnalysis} from "./lib/schema-analysis";
 import {loadSchema} from "./lib/schema-loader";
@@ -25,7 +24,14 @@ import {type BuildTableMeta, buildTableMeta} from "./lib/table-meta";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ANNOTATIONS = path.resolve(__dirname, "version_annotations.json");
-const FK_CONFIG_PATH = path.resolve(__dirname, "fk-detection.config.json");
+
+/** Display-field overrides: table → column, or null for none. */
+const NAME_OVERRIDES: Record<string, string | null> = {
+    traveler_task_desc: null,
+};
+
+/** ECS center tables: preferred when a state-dump value candidate ties between several tables. */
+const PREFERRED_TARGETS = new Set(["player_state", "claim_state", "building_state", "deployable_state", "placeable_state", "npc_state", "resource_state"]);
 
 // Accept a version folder path as the first non-flag argument.
 const args = process.argv.slice(2);
@@ -94,35 +100,6 @@ if (!fs.existsSync(VERSION_DIR)) {
     process.exit(1);
 }
 
-if (!fs.existsSync(FK_CONFIG_PATH)) {
-    console.error(`FK config not found: ${FK_CONFIG_PATH}`);
-    process.exit(1);
-}
-
-let fkConfig: FkDetectionConfig;
-try {
-    fkConfig = JSON.parse(fs.readFileSync(FK_CONFIG_PATH, "utf-8")) as FkDetectionConfig;
-} catch (e) {
-    console.error(`Failed to parse FK config: ${FK_CONFIG_PATH}`);
-    console.error(e);
-    process.exit(1);
-}
-
-const requiredConfigKeys: Array<keyof FkDetectionConfig> = [
-    "nameOverrides",
-    "fkOverrides",
-    "listOverrides",
-    "taggedUnionOverrides",
-    "enumTargets",
-    "typeConditionalRules",
-];
-for (const key of requiredConfigKeys) {
-    if (!(key in fkConfig)) {
-        console.error(`FK config missing key: ${key}`);
-        process.exit(1);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // 1. Parse region_schema.json
 // ---------------------------------------------------------------------------
@@ -135,25 +112,15 @@ try {
     process.exit(1);
 }
 
-const schemaAnalysis = buildSchemaAnalysis(regionSchema);
-const {
-    schemaTableInfo,
-    globalEnumRegistry,
-    collectTaggedUnionFieldsByName,
-    collectIdFieldsFromProductForFK,
-    collectEnumFieldsFromProductForFK,
-    resolveColumnPath,
-} = schemaAnalysis;
+const {schemaTableInfo} = buildSchemaAnalysis(regionSchema);
 
-const IGNORE_TABLE_PREFIXES = fkConfig.ignoreTables ?? [];
+const IGNORE_TABLE_PREFIXES = spec.ignoreTables;
 const isIgnoredTable = (name: string) => IGNORE_TABLE_PREFIXES.some((p) => name.startsWith(p));
 
 {
     const pub = [...schemaTableInfo.values()].filter((t) => t.isPublic).length;
     console.log(`  Found ${schemaTableInfo.size} tables in schema (${pub} public, ${schemaTableInfo.size - pub} private)`);
 }
-
-const NAME_OVERRIDES: Record<string, string | null> = fkConfig.nameOverrides;
 
 
 // ---------------------------------------------------------------------------
@@ -178,7 +145,7 @@ for (const file of jsonFiles) {
 
 // Register schema-only (private) tables with empty rows so their schema stays viewable.
 // Ignored tables (staged_*, inter_module_message*, …) are still registered here — they are
-// excluded only from FK *detection* (handled inside detectForeignKeys), not from the manifest.
+// excluded only from FK detection (relgen skips them), not from the manifest.
 let privateOnlyCount = 0;
 let ignoredCount = 0;
 for (const [tableName, info] of schemaTableInfo) {
@@ -195,35 +162,52 @@ console.log(`  Registered ${privateOnlyCount} schema-only (private) tables (${ig
 // ---------------------------------------------------------------------------
 // 5. Detect FKs and write outputs
 // ---------------------------------------------------------------------------
-console.log("\nDetecting foreign keys...");
-const {mappings: foreignKeys, candidates: staticCandidates} = detectForeignKeys({
-    tables: tableData,
-    schemaTableInfo,
-    regionSchema,
-    fkConfig,
-    versionTag: VERSION_TAG,
-    globalEnumRegistry,
-    collectTaggedUnionFieldsByName,
-    collectIdFieldsFromProductForFK,
-    collectEnumFieldsFromProductForFK,
-    resolveColumnPath,
-    getNestedValue,
-});
+console.log("\nResolving relations...");
+const schemaModel = readSchema(regionSchema as unknown as ModuleSchema);
+// The spec is reviewed against the current schema only; name heuristics cover fields that only
+// older snapshots have.
+const relations = relgen(schemaModel, spec, {versionTag: VERSION_TAG, acceptHeuristics: true});
+for (const p of relations.problems) console.warn(`  [relgen] ${p}`);
+const foreignKeys = relations.edges.map(edgeJson);
 console.log(`  Found ${foreignKeys.length} foreign key mappings`);
 
-let stateCandidates: CandidateMatch[] = [];
-try {
-    // Value-based candidates defer to type/name matches already produced above.
-    const alreadyMapped = new Set(foreignKeys.map((fk) => `${fk.sourceTable}\u0000${fk.sourceField}`));
-    stateCandidates = loadStateDumpCandidates(stateDumpDirs, tableData, getNestedValue, alreadyMapped);
-} catch (e) {
-    console.error(e);
-    process.exit(1);
+const staticRows = new Map(Object.entries(tableData).filter(([, t]) => t.rows.length).map(([name, t]) => [name, t.rows]));
+const candidates: Candidate[] = [
+    ...relations.proposals.map((p): Candidate => ({sourceTable: p.table, sourceField: p.path, targetTable: p.target, sourceKind: "name", reason: p.reason})),
+    ...proposeFromValues(schemaModel, relations, staticRows).map((p): Candidate => ({
+        sourceTable: p.table, sourceField: p.path, targetTable: p.target, sourceKind: "static",
+        matchRate: p.matchRate, reverseRate: p.reverseRate, alternateTargets: p.alternates, sampleSize: p.sampleSize,
+    })),
+];
+if (stateDumpDirs.length) {
+    // Dumped state rows overlay the (empty) state tables, so state columns can match state keys.
+    const merged = new Map(staticRows);
+    const dumped = new Map<string, Record<string, unknown>[]>();
+    for (const dir of stateDumpDirs) {
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+            console.error(`State dump directory not found: ${dir}`);
+            process.exit(1);
+        }
+        for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+            const name = file.replace(/\.json$/, "");
+            if (!(name in tableData)) continue;
+            // BSATN-dumped U64 ids exceed 2^53: parse losslessly so they keep full precision.
+            const rows = parseJsonLossless<Record<string, unknown>[]>(fs.readFileSync(path.join(dir, file), "utf-8"));
+            merged.set(name, rows);
+            dumped.set(name, rows);
+        }
+    }
+    for (const p of proposeFromValues(schemaModel, relations, merged, {preferred: PREFERRED_TARGETS})) {
+        if (!dumped.has(p.table)) continue;
+        candidates.push({
+            sourceTable: p.table, sourceField: p.path, targetTable: p.target, sourceKind: "state-dump",
+            matchRate: p.matchRate, reverseRate: p.reverseRate, alternateTargets: p.alternates, sampleSize: p.sampleSize,
+        });
+    }
 }
-const candidateMatches = [...staticCandidates, ...stateCandidates];
-printCandidateReport(VERSION_TAG, candidateMatches);
+printCandidateReport(VERSION_TAG, candidates);
 if (candidateOutputPath) {
-    writeCandidateReport(candidateOutputPath, VERSION_TAG, candidateMatches);
+    writeCandidateReport(candidateOutputPath, VERSION_TAG, candidates);
     console.log(`\n  Also wrote candidate report to ${candidateOutputPath}`);
 }
 
@@ -240,9 +224,9 @@ if (fs.existsSync(ANNOTATIONS)) {
 
 const annotationsByTag = new Map<string, VersionEntry>(annotations.map((v) => [v.tag, v]));
 
-// Strip build-only fields (searchFields, enumColumns) so the manifest stays slim. Structural
+// Strip build-only fields (searchFields) so the manifest stays slim. Structural
 // metadata + enums are re-derived from region_schema.json at runtime via schemaDerive.ts.
-const toManifestMeta = ({searchFields: _s, enumColumns: _e, ...slim}: BuildTableMeta): TableMeta => slim;
+const toManifestMeta = ({searchFields: _s, ...slim}: BuildTableMeta): TableMeta => slim;
 
 const manifest: DefManifest = {
     tag: VERSION_TAG,

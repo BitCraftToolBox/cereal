@@ -19,6 +19,8 @@ export interface SearchIndex {
  * Maps table fields to the tables they reference.
  */
 export interface ForeignKeyMapping {
+    /** `table.path`, unique per manifest (relgen's edge id). */
+    id?: string;
     sourceTable: string;
     sourceField: string;
     targetTable: string;
@@ -42,6 +44,10 @@ export interface ForeignKeyMapping {
         whenValue: string;
         targetTable: string | null;
     }[];
+    /** What the reference means (`produces`, `requires`, …; `ref` for none), from the relation spec. */
+    role?: string;
+    /** Which spec section or heuristic produced the mapping. */
+    origin?: string;
 }
 
 /**

@@ -3,6 +3,9 @@
   "version": "0.3.0",
   "description": "BitCraft game data browser",
   "type": "module",
+  "workspaces": [
+    "kit/packages/*"
+  ],
   "scripts": {
     "dev": "vinxi dev",
     "build": "vinxi build",
