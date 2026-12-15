@@ -1,5 +1,7 @@
 import {useLocation, useSearchParams} from "@solidjs/router";
 import {Accessor, createContext, createEffect, createMemo, createResource, createSignal, ParentComponent, Resource, untrack, useContext,} from "solid-js";
+import {formatCraftingRecipeName} from "@bctb/model";
+import {isStaticTable} from "@bctb/static-data/tables";
 import {DATA_CDN_BASE} from "./constants";
 import {type ObjectHistory, type ObjectHistoryEntry, type TableHistory, type TableHistoryEntry} from "./diff";
 import {
@@ -111,10 +113,7 @@ export interface DataStore {
     tag: Accessor<string>;
 }
 
-export function isStaticTable(name: string): boolean {
-    const extra_statics = ["claim_tile_cost", "compendium_resource_biomes"];
-    return /_desc(_v\d+)?$/.test(name) || extra_statics.includes(name);
-}
+export {isStaticTable};
 
 interface VersionCaches {
     manifests: Map<string, DefManifest | null>;
@@ -607,21 +606,23 @@ export const DataProvider: ParentComponent = (props) => {
             const itemById = dnVer?.get("item_desc") ?? new Map<string, string>();
             const cargoById = dnVer?.get("cargo_desc") ?? new Map<string, string>();
 
-            const lookupStack = (stack: unknown): string | undefined => {
-                if (!stack || typeof stack !== "object" || Array.isArray(stack)) return undefined;
+            const lookupStack = (stack: unknown): {name: string | undefined; id: number | undefined} => {
+                if (!stack || typeof stack !== "object" || Array.isArray(stack)) return {name: undefined, id: undefined};
                 const s = stack as Record<string, unknown>;
                 const id = String(s["item_id"] ?? "");
-                return String(s["item_type"] ?? "") === "Cargo" ? cargoById.get(id) : itemById.get(id);
+                const name = String(s["item_type"] ?? "") === "Cargo" ? cargoById.get(id) : itemById.get(id);
+                return {name, id: id === "" ? undefined : Number(id)};
             };
 
             for (const row of rows) {
-                const template = map.get(String(row[primaryKey]));
-                if (!template || (!template.includes("{0}") && !template.includes("{1}"))) continue;
+                const key = String(row[primaryKey]);
+                const template = map.get(key);
+                if (!template) continue;
                 const crafted = row["crafted_item_stacks"];
                 const consumed = row["consumed_item_stacks"];
-                map.set(String(row[primaryKey]), template
-                    .replace("{0}", lookupStack(Array.isArray(crafted) ? crafted[0] : crafted) ?? "{0}")
-                    .replace("{1}", lookupStack(Array.isArray(consumed) ? consumed[0] : consumed) ?? "{1}"));
+                const output = lookupStack(Array.isArray(crafted) ? crafted[0] : crafted);
+                const input = lookupStack(Array.isArray(consumed) ? consumed[0] : consumed);
+                map.set(key, formatCraftingRecipeName(template, output.name, input.name, output.id));
             }
         }
 
