@@ -15,9 +15,7 @@ export function buildSchemaAnalysis(regionSchema: SpacetimeDBSchema): SchemaAnal
     for (const schemaTable of regionSchema.tables) {
         const typeDef = regionSchema.typespace.types[schemaTable.product_type_ref];
         const columns: string[] = [];
-        const enumColumns: string[] = [];
-        const enumVariants: Record<string, string[]> = {};
-        collectProductFields(typeDef?.Product?.elements ?? [], "", columns, enumColumns, enumVariants);
+        collectProductFields(typeDef?.Product?.elements ?? [], "", columns, [], {});
 
         const isPublic = "Public" in schemaTable.table_access;
         const schemaPrimaryKey = schemaTable.primary_key.length === 1
@@ -27,10 +25,7 @@ export function buildSchemaAnalysis(regionSchema: SpacetimeDBSchema): SchemaAnal
         schemaTableInfo.set(schemaTable.name, {
             columns,
             isPublic,
-            enumColumns,
-            enumVariants,
             schemaPrimaryKey,
-            productTypeRef: schemaTable.product_type_ref,
         });
     }
 

@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * A field relgen left unmapped that looks like a reference: by name (`name`), or by its values
- * matching a table's keys (`static` rows, or `state-dump` rows from --state-dump-dir). Accepting one
- * means adding the printed entry to the kit's relation spec (`relations.spec.ts`).
+ * A field that looks like a reference the kit's relation spec does not cover: by name (`name`: a
+ * proposal, or a link accepted from the name alone in a strict table), or by its values matching a
+ * table's keys (`static` rows, or `state-dump` rows from --state-dump-dir). Accepting one means
+ * adding the printed entry to the spec (`relations.spec.ts`).
  */
 export interface Candidate {
     sourceTable: string;

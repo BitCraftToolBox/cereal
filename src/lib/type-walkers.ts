@@ -33,10 +33,4 @@ export function findRefIndexThroughOptionArray(t: AlgebraicType): number | undef
     return undefined;
 }
 
-export function hasArrayThroughOption(t: AlgebraicType): boolean {
-    if (t.Array) return true;
-    const some = getOptionSomeBranch(t);
-    if (some) return hasArrayThroughOption(some);
-    return false;
-}
 

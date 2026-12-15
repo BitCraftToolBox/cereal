@@ -3,10 +3,7 @@ import type {TableMeta} from "../../src/lib/schema";
 export interface SchemaInfo {
     columns: string[];
     isPublic: boolean;
-    enumColumns: string[];
-    enumVariants: Record<string, string[]>;
     schemaPrimaryKey?: string;
-    productTypeRef: number;
 }
 
 /**

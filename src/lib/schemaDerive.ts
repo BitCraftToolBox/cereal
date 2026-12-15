@@ -12,7 +12,7 @@
  */
 
 import {type AlgebraicType, buildTypeIndexMap, type ProductElement, type SchemaTable, type SpacetimeDBSchema} from "./schema";
-import {findRefIndexThroughOptionArray, hasArrayThroughOption, unwrapRefOptionArray,} from "./type-walkers";
+import {findRefIndexThroughOptionArray, unwrapRefOptionArray} from "./type-walkers";
 
 export interface EnumRegistryEntry {
     name: string;
@@ -62,8 +62,8 @@ export function buildMigrationInfo(tableNames: Iterable<string>): MigrationInfo 
 }
 
 /**
- * Low-level type primitives + a shared enum registry for a single schema. The build script
- * reuses these for FK detection; the frontend uses them via `deriveSchema`.
+ * Low-level type primitives + a shared enum registry for a single schema. The build script reads
+ * table columns through `collectProductFields`; the frontend uses the rest via `deriveSchema`.
  */
 export interface SchemaTypeContext {
     typeIndexToName: Map<number, string>;
@@ -73,8 +73,6 @@ export interface SchemaTypeContext {
     /** Unwrap Ref/Option/Array down to a structural type. */
     unwrapType: (t: AlgebraicType) => AlgebraicType;
     getEnumVariants: (t: AlgebraicType) => string[];
-    findCanonicalNameUnwrapped: (t: AlgebraicType) => string | undefined;
-    hasArrayWrapper: (t: AlgebraicType) => boolean;
     findEnumRef: (t: AlgebraicType) => number | undefined;
     /** signature (variants joined) → { canonical name, values }. */
     globalEnumRegistry: Map<string, EnumRegistryEntry>;
@@ -129,15 +127,6 @@ export function createSchemaTypeContext(schema: SpacetimeDBSchema): SchemaTypeCo
                 .filter((n): n is string => n !== null);
         }
         return [];
-    }
-
-    function findCanonicalNameUnwrapped(t: AlgebraicType): string | undefined {
-        const refIdx = findRefIndexThroughOptionArray(t);
-        return refIdx !== undefined ? typeIndexToName.get(refIdx) : undefined;
-    }
-
-    function hasArrayWrapper(t: AlgebraicType): boolean {
-        return hasArrayThroughOption(t);
     }
 
     function findEnumRef(t: AlgebraicType): number | undefined {
@@ -218,8 +207,6 @@ export function createSchemaTypeContext(schema: SpacetimeDBSchema): SchemaTypeCo
         isEnumType,
         unwrapType,
         getEnumVariants,
-        findCanonicalNameUnwrapped,
-        hasArrayWrapper,
         findEnumRef,
         globalEnumRegistry,
         getOrRegisterEnum,

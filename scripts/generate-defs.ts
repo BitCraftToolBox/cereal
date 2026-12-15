@@ -13,7 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {edgeJson, type ModuleSchema, proposeFromValues, readSchema, relgen, spec} from "@bctb/model/relgen";
+import {edgeJson, isStrictTable, type ModuleSchema, proposeFromValues, readSchema, relgen, spec} from "@bctb/model/relgen";
 import type {DefManifest, SpacetimeDBSchema, TableMeta, VersionEntry,} from "../src/lib/schema";
 import {type Candidate, printCandidateReport, writeCandidateReport} from "./lib/candidate-report";
 import {parseJsonLossless} from "./lib/json-lossless";
@@ -164,8 +164,9 @@ console.log(`  Registered ${privateOnlyCount} schema-only (private) tables (${ig
 // ---------------------------------------------------------------------------
 console.log("\nResolving relations...");
 const schemaModel = readSchema(regionSchema as unknown as ModuleSchema);
-// The spec is reviewed against the current schema only; name heuristics cover fields that only
-// older snapshots have.
+// The spec is reviewed against the current schema only, so name heuristics are accepted for every
+// field it does not cover: fields only older snapshots have, and new fields in a snapshot newer than
+// the kit's spec (those links are unreviewed until the spec covers them).
 const relations = relgen(schemaModel, spec, {versionTag: VERSION_TAG, acceptHeuristics: true});
 for (const p of relations.problems) console.warn(`  [relgen] ${p}`);
 const foreignKeys = relations.edges.map(edgeJson);
@@ -174,6 +175,10 @@ console.log(`  Found ${foreignKeys.length} foreign key mappings`);
 const staticRows = new Map(Object.entries(tableData).filter(([, t]) => t.rows.length).map(([name, t]) => [name, t.rows]));
 const candidates: Candidate[] = [
     ...relations.proposals.map((p): Candidate => ({sourceTable: p.table, sourceField: p.path, targetTable: p.target, sourceKind: "name", reason: p.reason})),
+    // Name matches accepted in strict tables are links the spec has not reviewed (new or old fields).
+    ...relations.edges.filter(e => e.origin === "heuristic" && isStrictTable(spec, e.source)).map((e): Candidate => ({
+        sourceTable: e.source, sourceField: e.path, targetTable: e.targets[0]!.table, sourceKind: "name", reason: "accepted without review",
+    })),
     ...proposeFromValues(schemaModel, relations, staticRows).map((p): Candidate => ({
         sourceTable: p.table, sourceField: p.path, targetTable: p.target, sourceKind: "static",
         matchRate: p.matchRate, reverseRate: p.reverseRate, alternateTargets: p.alternates, sampleSize: p.sampleSize,

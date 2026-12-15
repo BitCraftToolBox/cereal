@@ -9,11 +9,14 @@
   "scripts": {
     "dev": "vinxi dev",
     "build": "vinxi build",
+    "typecheck": "tsc -p . && tsc -p tsconfig.scripts.json",
     "gen-defs": "tsx scripts/generate-defs.ts",
     "update-versions": "tsx scripts/update-versions.ts",
     "build-history": "tsx scripts/build-history.ts"
   },
   "dependencies": {
+    "@bctb/model": "*",
+    "@bctb/ui": "*",
     "@kobalte/core": "^0.13.11",
     "@solidjs/meta": "^0.29.4",
     "@solidjs/router": "^0.16.1",

@@ -81,7 +81,7 @@ export default function VersionCompareView() {
 
     const fetchable = (name: string) => {
         const m = manifestMeta(name);
-        return isStaticTable(name) && m?.isPublic;
+        return isStaticTable(name) && (m?.isPublic ?? true);
     };
 
     // Row-level diffs are only valid when *both* sides can actually be fetched.
