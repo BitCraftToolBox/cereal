@@ -299,5 +299,10 @@
     "tag": "2026-12-10",
     "label": "1.1.0 - Midwinter",
     "description": "Midwinter event, merchanting part 1, farming upgrades.\n\nMidwinter event, quests, and cosmetics; sprinklers, ocean platforms, mass planting for farming, as well as comet berries; merchanting delivery contract loop.\nBitcraft news: https://bitcraftonline.com/news/bitcraft-online-1-1-patch-notes-midwinter"
+  },
+  {
+    "tag": "2026-12-16",
+    "label": "1.1.1 - The Start of Snowfall",
+    "description": "Winter event additions, various bug fixes.\n\nSnowball fights, firework, winter weather.\nBitCraft news: https://bitcraftonline.com/news/patch-1-1-1-the-start-of-snowfall"
   }
 ]
