@@ -109,6 +109,18 @@ export default function TableCompareView() {
     // `getDisplayNames` and re-evaluate each For-item cell when names load async.
     const makeLabel = (id: string, store: DataStore, name: string) => () => displayName(id, store, name);
 
+    /** Keyless rows (views, PK-less tables) are keyed by their row JSON: split it into columns. */
+    const keylessFields = (id: string): [string, string][] => {
+        try {
+            const row = JSON.parse(id) as Record<string, unknown>;
+            if (!row || typeof row !== "object" || Array.isArray(row)) return [["", id]];
+            return Object.entries(row).map(([k, v]) =>
+                [k, typeof v === "string" ? v : JSON.stringify(v)]);
+        } catch {
+            return [["", id]];
+        }
+    };
+
     const compareHref = (id: string) =>
         `/compare/${params.name}/${encodeURIComponent(id)}?from=${cmp.fromTag()}&to=${cmp.toTag()}`;
 
@@ -256,9 +268,20 @@ export default function TableCompareView() {
                                             <Show
                                                 when={linkable}
                                                 fallback={
-                                                    <div class="flex items-center gap-2 px-4 py-2 text-sm font-mono">
+                                                    <div class="flex items-baseline gap-2 px-4 py-2 text-sm font-mono">
                                                         <span class={kindStyle[r.kind]}>{kindSign[r.kind]}</span>
-                                                        <span>{label()}</span>
+                                                        <span class="flex flex-wrap gap-x-4 gap-y-1">
+                                                            <For each={keylessFields(r.id)}>
+                                                                {([k, v]) => (
+                                                                    <span>
+                                                                        <Show when={k}>
+                                                                            <span class="text-text-muted text-xs">{k} </span>
+                                                                        </Show>
+                                                                        {v}
+                                                                    </span>
+                                                                )}
+                                                            </For>
+                                                        </span>
                                                     </div>
                                                 }
                                             >
